@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>데이터 추가</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <h1>데이터 추가</h1>
+    <button onclick="location.href='{{ url_for('bp.index') }}'">🏠 홈으로</button>
+
+    <form id="addForm">
+      <input type="number" name="year" placeholder="연도" required>
+      <input type="number" name="month" placeholder="월" required>
+      <input type="text" name="name" placeholder="이름" required>
+      <input type="text" name="region" placeholder="지역" required>
+      <input type="number" name="contribution" placeholder="납입액" required>
+      <input type="number" name="benefit" placeholder="수령액" required>
+      <button type="submit">추가</button>
+    </form>
+    <p id="msg" style="color:green"></p>
+    <p id="error" style="color:red"></p>
+  </div>
+
+  <script>
+    const form = document.getElementById('addForm');
+    const msg = document.getElementById('msg');
+    const errorEl = document.getElementById('error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      errorEl.textContent = '';
+
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+
+      try {
+        const res = await fetch('/api/insert/nps', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if(res.ok) {
+          msg.textContent = result.message;
+          form.reset();
+        } else {
+          errorEl.textContent = result.error || '추가 실패';
+        }
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    });
+  </script>
+</body>
+</html>
+
+

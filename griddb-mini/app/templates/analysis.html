@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>데이터 분석</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>데이터 분석</h1>
+    <button onclick="location.href='{{ url_for('bp.index') }}'">🏠 홈으로</button>
+
+    <!-- 필터 -->
+    <div class="filter">
+      <input type="number" id="year" placeholder="연도">
+      <input type="number" id="month" placeholder="월">
+      <button id="filterBtn">적용</button>
+    </div>
+
+    <!-- 라인 차트 -->
+    <h2>총액 추이</h2>
+    <div id="line_chart" style="width: 100%; height: 400px;"></div>
+
+    <!-- 막대 차트 -->
+    <h2>연도별 납입/수령액</h2>
+    <div id="bar_chart" style="width: 100%; height: 400px;"></div>
+
+    <!-- 통계 수치 -->
+    <h2>통계</h2>
+    <div id="stats"></div>
+
+    <button id="downloadBtn">그래프 다운로드</button>
+  </div>
+
+  <script>
+    google.charts.load('current', {'packages':['corechart']});
+    google.charts.setOnLoadCallback(loadData);
+
+    async function loadData() {
+      const year = document.getElementById('year').value;
+      const month = document.getElementById('month').value;
+
+      const params = new URLSearchParams();
+      if(year) params.append('year', year);
+      if(month) params.append('month', month);
+
+      const res = await fetch(`/api/query/nps?${params}`);
+      const data = await res.json();
+
+      drawLineChart(data);
+      drawBarChart(data);
+      drawStats(data);
+    }
+
+    document.getElementById('filterBtn').addEventListener('click', loadData);
+
+    function drawLineChart(data) {
+      const chartData = [['날짜', '총액']];
+      data.forEach(d => chartData.push([`${d.year}-${d.month}`, d.total]));
+
+      const dataTable = google.visualization.arrayToDataTable(chartData);
+      const options = {title: '총액 추이', curveType: 'function', legend: {position: 'bottom'}};
+      const chart = new google.visualization.LineChart(document.getElementById('line_chart'));
+      chart.draw(dataTable, options);
+    }
+
+    function drawBarChart(data) {
+      // 연도별 합계 계산
+      const yearMap = {};
+      data.forEach(d => {
+        if(!yearMap[d.year]) yearMap[d.year] = {contribution:0, benefit:0};
+        yearMap[d.year].contribution += d.contribution;
+        yearMap[d.year].benefit += d.benefit;
+      });
+
+      const chartData = [['연도', '납입액', '수령액']];
+      for(const year in yearMap) {
+        chartData.push([year, yearMap[year].contribution, yearMap[year].benefit]);
+      }
+
+      const dataTable = google.visualization.arrayToDataTable(chartData);
+      const options = {title:'연도별 납입/수령액', legend:{position:'bottom'}};
+      const chart = new google.visualization.ColumnChart(document.getElementById('bar_chart'));
+      chart.draw(dataTable, options);
+    }
+
+    function drawStats(data) {
+      if(data.length === 0) {
+        document.getElementById('stats').innerHTML = '데이터 없음';
+        return;
+      }
+
+      let totalSum = 0, contribSum = 0, benefitSum = 0;
+      let totalMax = data[0].total, totalMin = data[0].total;
+
+      data.forEach(d => {
+        totalSum += d.total;
+        contribSum += d.contribution;
+        benefitSum += d.benefit;
+        if(d.total > totalMax) totalMax = d.total;
+        if(d.total < totalMin) totalMin = d.total;
+      });
+
+      const totalAvg = (totalSum / data.length).toFixed(2);
+      const contribAvg = (contribSum / data.length).toFixed(2);
+      const benefitAvg = (benefitSum / data.length).toFixed(2);
+
+      document.getElementById('stats').innerHTML = `
+        <p>총액 합계: ${totalSum} / 평균: ${totalAvg} / 최대: ${totalMax} / 최소: ${totalMin}</p>
+        <p>납입 합계: ${contribSum} / 평균: ${contribAvg}</p>
+        <p>수령 합계: ${benefitSum} / 평균: ${benefitAvg}</p>
+      `;
+    }
+
+    // 다운로드 버튼
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const charts = [document.getElementById('line_chart'), document.getElementById('bar_chart')];
+      charts.forEach((chartDiv, idx) => {
+        html2canvas(chartDiv).then(canvas => {
+          const link = document.createElement('a');
+          link.download = `chart_${idx+1}.png`;
+          link.href = canvas.toDataURL();
+          link.click();
+        });
+      });
+    });
+  </script>
+
+  <!-- html2canvas CDN for download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</body>
+</html>
+

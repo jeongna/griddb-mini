@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>데이터 조회</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <h1>데이터 조회</h1>
+    <button onclick="location.href='{{ url_for('bp.index') }}'">🏠 홈으로</button>
+    <div class="search-bar">
+      <input type="text" id="name" placeholder="이름">
+      <input type="text" id="region" placeholder="지역">
+      <input type="number" id="year" placeholder="연도">
+      <input type="number" id="min_total" placeholder="최소 총액">
+      <input type="number" id="max_total" placeholder="최대 총액">
+      <button id="searchBtn" class="btn">검색</button>
+    </div>
+
+    <h2>결과</h2>
+    <table id="dataTable"></table>
+    <p id="error" style="color:red"></p>
+  </div>
+
+  <script>
+    const table = document.getElementById('dataTable');
+    const errorEl = document.getElementById('error');
+
+    async function loadData() {
+      errorEl.textContent = '';
+      try {
+        const params = new URLSearchParams({
+          name: document.getElementById('name').value,
+          region: document.getElementById('region').value,
+          year: document.getElementById('year').value,
+          min_total: document.getElementById('min_total').value,
+          max_total: document.getElementById('max_total').value
+        });
+
+        const res = await fetch(`/api/query/nps?${params}`);
+        const data = await res.json();
+        renderTable(data);
+      } catch (e) {
+        errorEl.textContent = '데이터 불러오기 실패: ' + e.message;
+      }
+    }
+
+    function renderTable(data) {
+      table.innerHTML = '';
+      if (!data.length) {
+        table.innerHTML = '<tr><td>데이터가 없습니다.</td></tr>';
+        return;
+      }
+
+      const header = document.createElement('tr');
+      Object.keys(data[0]).forEach(k => {
+        const th = document.createElement('th');
+        th.textContent = k;
+        header.appendChild(th);
+      });
+      table.appendChild(header);
+
+      data.forEach(row => {
+        const tr = document.createElement('tr');
+        Object.values(row).forEach(v => {
+          const td = document.createElement('td');
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+    }
+
+    // 🔄 자동 새로고침
+    setInterval(loadData, 3000);
+    document.getElementById('searchBtn').addEventListener('click', loadData);
+    loadData();
+  </script>
+</body>
+</html>
